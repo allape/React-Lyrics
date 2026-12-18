@@ -50,6 +50,26 @@ function now(): string {
 
 const PEER_DISCONNECT_TIMEOUT = 5_000;
 
+function ArrowIcon({ up = false }: { up?: boolean }): ReactElement {
+  return (
+    <svg
+      className={cls(styles.arrowIcon, up && styles.arrowIconUp)}
+      viewBox="0 0 48 48"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M24 6v32M12 26l12 12 12-12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 interface PendingIceCandidate {
   session: string;
   candidate: RTCIceCandidateInit;
@@ -80,6 +100,7 @@ export default function RemoteTouchpad(): ReactElement {
   const { loading, execute } = useLoading();
 
   const [connected, setConnected] = useState<boolean>(false);
+  const [fullscreen, setFullscreen] = useState<boolean>(false);
 
   const [url, urlRef, setUrl] = useProxy<string>(getDefaultRemoteTouchpadURL());
   const [clientId, clientIdRef, setClientId] = useProxy<string>("1234");
@@ -701,7 +722,36 @@ export default function RemoteTouchpad(): ReactElement {
         {connected ? "Disconnect" : "Connect"}
       </button>
       <div className={cls(styles.message, okay && styles.okay)}>{message}</div>
-      <TouchPad onTouchUp={handleTouchUp} onTouchDown={handleTouchDown} />
+      {!fullscreen && (
+        <>
+          <TouchPad onTouchUp={handleTouchUp} onTouchDown={handleTouchDown} />
+          <button
+            type="button"
+            className={styles.arrowButton}
+            aria-label="Enter fullscreen touch mode"
+            onClick={() => setFullscreen(true)}
+          >
+            <ArrowIcon />
+          </button>
+        </>
+      )}
+      {fullscreen && (
+        <div className={styles.fullscreen}>
+          <button
+            type="button"
+            className={styles.fullscreenClose}
+            aria-label="Exit fullscreen touch mode"
+            onClick={() => setFullscreen(false)}
+          >
+            <ArrowIcon up />
+          </button>
+          <TouchPad
+            className={styles.fullscreenTouchpad}
+            onTouchUp={handleTouchUp}
+            onTouchDown={handleTouchDown}
+          />
+        </div>
+      )}
     </div>
   );
 }
