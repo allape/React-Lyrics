@@ -1,7 +1,6 @@
 import { useProxy } from "@allape/use-loading";
-import { getRoman } from "cantonese-romanisation";
+import { createRomanizer, RomanizeOptions } from "lyric-romanizer";
 import { ReactElement, useCallback, useEffect, useState } from "react";
-import { toRomaji } from "wanakana";
 import DroppableTextarea from "../../component/DroppableTextarea";
 import Lyrics from "../../core/lyrics.ts";
 import useParamsFromSearchParams from "../../hook/useParamsFromSearchParams.ts";
@@ -9,43 +8,51 @@ import styles from "./style.module.scss";
 
 type ConversionType =
   | "Pure Text"
-  | "Double Space Split"
-  | "Cantonese Romanisation"
-  | "Japanese Romaji";
+  | "Double-Space Split"
+  | "Russian Romanization"
+  | "Cantonese Romanization"
+  | "DSS Cantonese Romanization"
+  | "Thai Romanization"
+  | "Korean Romanization"
+  | "Japanese Romanization";
 
-type ConversionTypesHandler = (l: Lyrics) => string;
+type ConversionTypesHandler = (l: Lyrics) => string | Promise<string>;
+
+const romanizer = createRomanizer();
+
+async function romanizeLyrics(
+  l: Lyrics,
+  options: RomanizeOptions,
+): Promise<string> {
+  const syllables = l.lines.map((line) =>
+    line.syllables.map((syllable) => syllable.text),
+  );
+  const { lines } = await romanizer.romanizeLines(syllables.flat(), options);
+
+  let index = 0;
+  return syllables
+    .map((line) => line.map(() => lines[index++] ?? "").join(" "))
+    .join("\n");
+}
 
 const ConversionTypesHandlers: Record<ConversionType, ConversionTypesHandler> =
   {
     "Pure Text": (l) => l.toString(),
-    "Double Space Split": (l) => {
+    "Double-Space Split": (l) => {
       return l.lines
         .map((line) => line.syllables.map((s) => s.text).join(" "))
         .join("\n");
     },
-    // FIXME The third-part package does NOT convert all chars
-    "Cantonese Romanisation": (l) => {
-      return l.lines
-        .map((line) =>
-          line.syllables
-            .map(
-              (s) =>
-                getRoman(s.text)
-                  .map((jyutping) => jyutping.join("|"))
-                  .join(" ")
-                  .trim() || s.text,
-            )
-            .join(" "),
-        )
-        .join("\n");
-    },
-    "Japanese Romaji": (l) => {
-      return l.lines
-        .map((line) =>
-          line.syllables.map((s) => toRomaji(s.text) || s.text).join(" "),
-        )
-        .join("\n");
-    },
+    "Russian Romanization": (l) =>
+      romanizeLyrics(l, { script: "cyrillic" }),
+    "Cantonese Romanization": (l) =>
+      romanizeLyrics(l, { script: "chinese", dialect: "cantonese" }),
+    "DSS Cantonese Romanization": (l) =>
+      romanizeLyrics(l, { script: "chinese", dialect: "cantonese" }).then(r => r.replace(/( +)/g, "$1 ")),
+    "Thai Romanization": (l) => romanizeLyrics(l, { script: "thai" }),
+    "Korean Romanization": (l) => romanizeLyrics(l, { script: "korean" }),
+    "Japanese Romanization": (l) =>
+      romanizeLyrics(l, { script: "japanese" }),
   };
 
 const ConversionTypes = Object.keys(ConversionTypesHandlers);
@@ -65,16 +72,31 @@ export default function SyllableSwapper(): ReactElement {
 
   useEffect(() => {
     if (!text) {
-      setConversion("");
       return;
     }
 
-    try {
-      const l = Lyrics.parse(text);
-      setConversion(ConversionTypesHandlers[conversionType](l));
-    } catch (e) {
-      console.error(e);
-    }
+    let cancelled = false;
+
+    const convert = async () => {
+      try {
+        const l = Lyrics.parse(text);
+        const result = await ConversionTypesHandlers[conversionType](l);
+        if (!cancelled) {
+          setConversion(result);
+        }
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) {
+          setConversion("");
+        }
+      }
+    };
+
+    convert().then();
+
+    return () => {
+      cancelled = true;
+    };
   }, [conversionType, text]);
 
   useEffect(() => {
@@ -160,7 +182,7 @@ export default function SyllableSwapper(): ReactElement {
             </select>
           </div>
           <div className={styles.conversionResult}>
-            {conversion || "No Lyrics Loaded"}
+            {(text && conversion) || "No Lyrics Loaded"}
           </div>
         </div>
       </div>

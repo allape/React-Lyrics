@@ -11,12 +11,11 @@
   },
   "dependencies": {
     "@allape/use-loading": "github:allape/use-loading",
-    "cantonese-romanisation": "^1.0.7",
     "classnames": "^2.5.1",
+    "lyric-romanizer": "^0.3.1",
     "mqtt": "^5.15.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "wanakana": "^5.3.1",
     "wavesurfer.js": "^8.0.2"
   },
   "devDependencies": {
@@ -35,7 +34,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.71.2",
-    "vite": "8.3.4",
+    "vite": "^8.3.4",
     "vite-plugin-singlefile": "^2.3.3",
     "vitest": "^5.0.4"
   }
